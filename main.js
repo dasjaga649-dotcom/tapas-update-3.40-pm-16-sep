@@ -48,43 +48,71 @@ const restartConversation = () => {
 // Download chat as PDF via print
 const downloadChatPdf = async () => {
     try {
-        const el = chatContainer || document.body;
-        const canvas = await html2canvas(el, { backgroundColor: '#ffffff', scale: 2, useCORS: true, logging: false });
-        const imgData = canvas.toDataURL('image/png');
-        const { jsPDF } = window.jspdf || {};
-        if (!jsPDF) throw new Error('jsPDF not available');
-        const pdf = new jsPDF('p', 'pt', 'a4');
-        const pageWidth = pdf.internal.pageSize.getWidth();
-        const pageHeight = pdf.internal.pageSize.getHeight();
-        const imgWidth = pageWidth;
-        const imgHeight = canvas.height * (imgWidth / canvas.width);
-        let heightLeft = imgHeight;
-        let position = 0;
+        if (!window.html2pdf) throw new Error('html2pdf not available');
 
-        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
-        heightLeft -= pageHeight;
-        while (heightLeft > 0) {
-            position = heightLeft - imgHeight;
-            pdf.addPage();
-            pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
-            heightLeft -= pageHeight;
-        }
-        pdf.save('chat-transcript.pdf');
+        // Build printable content
+        const wrapper = document.createElement('div');
+        wrapper.className = 'print-transcript-wrapper';
+        wrapper.style.background = '#ffffff';
+        wrapper.style.padding = '24pt';
+        wrapper.style.maxWidth = '800px';
+        wrapper.style.margin = '0 auto';
+        wrapper.innerHTML = `
+          <style>
+            .pt-header{display:flex;align-items:center;gap:12pt;margin-bottom:12pt}
+            .pt-title{font-size:16pt;font-weight:700;color:#111827;margin:0}
+            .pt-meta{font-size:9pt;color:#6b7280;margin:2pt 0 0}
+            .pt-logo{height:36pt;width:auto}
+            .pt-bubble{margin:10pt 0;padding:10pt 12pt;border-radius:12pt;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+            .pt-bot{background:#ffffff;border:1px solid #e5e7eb}
+            .pt-user{background:#3b82f6;color:#ffffff}
+            .pt-bubble img{max-width:100%;border-radius:8pt}
+          </style>
+          <div class="pt-header">
+            <img class="pt-logo" src="https://cdn.builder.io/api/v1/image/assets%2F82c0001c5b3640cb80e6ddfae3607779%2Fc6120727ebef4118a2235d13cbf9dfcb?format=webp&width=400" crossorigin="anonymous"/>
+            <div>
+              <h1 class="pt-title">AI⚡Hutech – Chat Transcript</h1>
+              <p class="pt-meta">Generated on ${new Date().toLocaleString()}</p>
+            </div>
+          </div>`;
+
+        const content = document.createElement('div');
+        content.className = 'pt-content';
+
+        // Clone messages into styled bubbles
+        Array.from(chatMessages.children).forEach((row) => {
+            const bubble = row.querySelector('div');
+            if (!bubble) return;
+            const isUser = row.classList.contains('justify-end');
+            const clone = bubble.cloneNode(true);
+            // Unhide overflowing content and ensure images are CORS-enabled
+            clone.style.overflow = 'visible';
+            clone.querySelectorAll('*').forEach(el => { el.style.overflow = 'visible'; });
+            clone.querySelectorAll('img').forEach(img => { img.setAttribute('crossorigin','anonymous'); img.style.maxWidth = '100%'; });
+
+            const wrap = document.createElement('div');
+            wrap.className = `pt-bubble ${isUser ? 'pt-user' : 'pt-bot'}`;
+            wrap.appendChild(clone);
+            content.appendChild(wrap);
+        });
+
+        wrapper.appendChild(content);
+        document.body.appendChild(wrapper);
+
+        const opt = {
+            margin: [20, 15, 20, 15],
+            filename: 'chat-transcript.pdf',
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+            jsPDF: { unit: 'pt', format: 'a4', orientation: 'portrait' },
+            pagebreak: { mode: ['css', 'legacy'] }
+        };
+
+        await html2pdf().from(wrapper).set(opt).save();
+        document.body.removeChild(wrapper);
     } catch (e) {
-        console.error('PDF generation failed, falling back to print.', e);
-        const printWindow = window.open('', '_blank');
-        if (!printWindow) return;
-        const clone = chatMessages.cloneNode(true);
-        clone.querySelectorAll('button, input, form').forEach(el => el.remove());
-        const html = `<!doctype html><html><head><title>Chat Transcript</title>
-          <meta charset=\"utf-8\" />
-          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />
-          <style>body{font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;margin:24px;color:#111827}</style>
-          </head><body><h1>AI⚡Hutech – Chat Transcript</h1><div>${clone.innerHTML}</div>
-          <script>window.onload=()=>{window.print(); setTimeout(()=>window.close(), 300);}</script></body></html>`;
-        printWindow.document.open();
-        printWindow.document.write(html);
-        printWindow.document.close();
+        console.error('PDF generation failed', e);
+        alert('Unable to generate PDF automatically in this browser.');
     }
 };
 
