@@ -46,34 +46,46 @@ const restartConversation = () => {
 };
 
 // Download chat as PDF via print
-const downloadChatPdf = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
+const downloadChatPdf = async () => {
+    try {
+        const el = chatContainer || document.body;
+        const canvas = await html2canvas(el, { backgroundColor: '#ffffff', scale: 2, useCORS: true, logging: false });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf || {};
+        if (!jsPDF) throw new Error('jsPDF not available');
+        const pdf = new jsPDF('p', 'pt', 'a4');
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const imgWidth = pageWidth;
+        const imgHeight = canvas.height * (imgWidth / canvas.width);
+        let heightLeft = imgHeight;
+        let position = 0;
 
-    // Clone chat content to avoid modifying live DOM
-    const clone = chatMessages.cloneNode(true);
-    // Remove inputs/buttons within cloned content, if any
-    clone.querySelectorAll('button, input, form').forEach(el => el.remove());
-
-    const html = `<!doctype html><html><head><title>Chat Transcript</title>
-      <meta charset="utf-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1" />
-      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
-      <style>
-        *{box-sizing:border-box}
-        body{font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;margin:24px;color:#111827;}
-        h1{font-size:18px;margin:0 0 16px;font-weight:600}
-        .content > div{margin:10px 0}
-        img{max-width:100%;height:auto}
-        @page{size:auto;margin:16mm}
-      </style></head><body>
-      <h1>AI⚡Hutech – Chat Transcript</h1>
-      <div class="content">${clone.innerHTML}</div>
-      <script>window.onload=()=>{window.print(); setTimeout(()=>window.close(), 300);}</script>
-    </body></html>`;
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
+        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+        heightLeft -= pageHeight;
+        while (heightLeft > 0) {
+            position = heightLeft - imgHeight;
+            pdf.addPage();
+            pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+            heightLeft -= pageHeight;
+        }
+        pdf.save('chat-transcript.pdf');
+    } catch (e) {
+        console.error('PDF generation failed, falling back to print.', e);
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) return;
+        const clone = chatMessages.cloneNode(true);
+        clone.querySelectorAll('button, input, form').forEach(el => el.remove());
+        const html = `<!doctype html><html><head><title>Chat Transcript</title>
+          <meta charset=\"utf-8\" />
+          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />
+          <style>body{font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;margin:24px;color:#111827}</style>
+          </head><body><h1>AI⚡Hutech – Chat Transcript</h1><div>${clone.innerHTML}</div>
+          <script>window.onload=()=>{window.print(); setTimeout(()=>window.close(), 300);}</script></body></html>`;
+        printWindow.document.open();
+        printWindow.document.write(html);
+        printWindow.document.close();
+    }
 };
 
 // Function to convert markdown-like text to HTML
