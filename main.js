@@ -24,6 +24,49 @@ const showModal = (text) => {
     document.getElementById('modal').classList.remove('hidden');
 };
 
+// Helper to add the default welcome message
+const addWelcomeMessage = () => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'flex items-start';
+    wrapper.innerHTML = `
+        <div class="bg-white p-3 rounded-2xl shadow-sm max-w-[80%]">
+            <p class="text-gray-800 text-sm">Hello! How can I help you plan your next trip today?</p>
+        </div>`;
+    chatMessages.appendChild(wrapper);
+};
+
+// Restart conversation: clear messages and reset session id
+const restartConversation = () => {
+    chatMessages.innerHTML = '';
+    sessionId = 'user_' + Math.random().toString(36).substring(2, 15);
+    localStorage.setItem('tapasSessionId', sessionId);
+    addWelcomeMessage();
+};
+
+// Download chat as PDF via print
+const downloadChatPdf = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+    const html = `<!doctype html><html><head><title>Chat Transcript</title>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+      <style>
+        body{font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;margin:24px;color:#111827}
+        h1{font-size:18px;margin:0 0 16px;font-weight:600}
+        .bubble{margin:8px 0;padding:10px 12px;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+        .bot{background:#fff}
+        .user{background:#3b82f6;color:#fff}
+      </style></head><body>
+      <h1>AI⚡Hutech – Chat Transcript</h1>
+      <div id="content">${chatMessages.innerHTML}</div>
+      <script>window.onload=()=>{window.print(); setTimeout(()=>window.close(), 300);}</script>
+    </body></html>`;
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+};
+
 // Function to convert markdown-like text to HTML
 // Now uses the imported 'marked' library
 const markdownToHtml = (markdown) => {
@@ -103,6 +146,36 @@ const processMessage = (jsonResponse) => {
 };
 
 // Event listener for the chat form submission
+// Close overflow menu helper
+const closeOverflow = () => {
+    if (overflowMenu) overflowMenu.classList.add('hidden');
+    if (overflowButton) overflowButton.setAttribute('aria-expanded', 'false');
+};
+
+// Overflow button toggle
+if (overflowButton && overflowMenu) {
+    overflowButton.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isHidden = overflowMenu.classList.contains('hidden');
+        if (isHidden) {
+            overflowMenu.classList.remove('hidden');
+            overflowButton.setAttribute('aria-expanded', 'true');
+        } else {
+            closeOverflow();
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!overflowMenu.contains(e.target) && e.target !== overflowButton) {
+            closeOverflow();
+        }
+    });
+}
+
+// Hook actions
+if (restartBtn) restartBtn.addEventListener('click', () => { closeOverflow(); restartConversation(); });
+if (downloadPdfBtn) downloadPdfBtn.addEventListener('click', () => { closeOverflow(); downloadChatPdf(); });
+
 chatForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const userPrompt = userPromptInput.value.trim();
