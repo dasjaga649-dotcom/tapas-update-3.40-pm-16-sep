@@ -33,6 +33,7 @@ const addWelcomeMessage = () => {
             <p class="text-gray-800 text-sm">Hello! How can I help you plan your next trip today?</p>
         </div>`;
     chatMessages.appendChild(wrapper);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
 };
 
 // Restart conversation: clear messages and reset session id
@@ -41,25 +42,33 @@ const restartConversation = () => {
     sessionId = 'user_' + Math.random().toString(36).substring(2, 15);
     localStorage.setItem('tapasSessionId', sessionId);
     addWelcomeMessage();
+    userPromptInput.value = '';
 };
 
 // Download chat as PDF via print
 const downloadChatPdf = () => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
+
+    // Clone chat content to avoid modifying live DOM
+    const clone = chatMessages.cloneNode(true);
+    // Remove inputs/buttons within cloned content, if any
+    clone.querySelectorAll('button, input, form').forEach(el => el.remove());
+
     const html = `<!doctype html><html><head><title>Chat Transcript</title>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
       <style>
-        body{font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;margin:24px;color:#111827}
+        *{box-sizing:border-box}
+        body{font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;margin:24px;color:#111827;}
         h1{font-size:18px;margin:0 0 16px;font-weight:600}
-        .bubble{margin:8px 0;padding:10px 12px;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
-        .bot{background:#fff}
-        .user{background:#3b82f6;color:#fff}
+        .content > div{margin:10px 0}
+        img{max-width:100%;height:auto}
+        @page{size:auto;margin:16mm}
       </style></head><body>
       <h1>AI⚡Hutech – Chat Transcript</h1>
-      <div id="content">${chatMessages.innerHTML}</div>
+      <div class="content">${clone.innerHTML}</div>
       <script>window.onload=()=>{window.print(); setTimeout(()=>window.close(), 300);}</script>
     </body></html>`;
     printWindow.document.open();
