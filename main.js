@@ -5,6 +5,10 @@ const toggleButton = document.getElementById('toggle-view');
 const chatMessages = document.getElementById('chat-messages');
 const chatForm = document.getElementById('chat-form');
 const userPromptInput = document.getElementById('user-prompt');
+const overflowButton = document.getElementById('overflow-button');
+const overflowMenu = document.getElementById('overflow-menu');
+const restartBtn = document.getElementById('restart-convo');
+const downloadPdfBtn = document.getElementById('download-pdf');
 
 // State variables
 let isDesktopView = false;
