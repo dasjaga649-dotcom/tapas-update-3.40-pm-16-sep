@@ -52,19 +52,18 @@ main {
   border-radius: 0;
 }
 
-/* Full-width top banner inside chat window */
-.chat-top-banner {
-  height: 45px;
-  width: 100%;
-  background-color: #3b82f6;
-  color: #ffffff;
-  border-top-left-radius: 12px;
-  border-top-right-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* Centered title inside chat header without extra space */
+.chat-title-centered {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 2rem);
+  text-align: center;
   font-weight: 700;
   font-size: 14px;
+  color: #111827;
+  pointer-events: none;
 }
 
 /* Transitions and layout helpers */
