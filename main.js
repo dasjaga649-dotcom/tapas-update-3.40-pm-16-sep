@@ -5,6 +5,10 @@ const toggleButton = document.getElementById('toggle-view');
 const chatMessages = document.getElementById('chat-messages');
 const chatForm = document.getElementById('chat-form');
 const userPromptInput = document.getElementById('user-prompt');
+const overflowButton = document.getElementById('overflow-button');
+const overflowMenu = document.getElementById('overflow-menu');
+const restartBtn = document.getElementById('restart-convo');
+const downloadPdfBtn = document.getElementById('download-pdf');
 
 // State variables
 let isDesktopView = false;
@@ -18,6 +22,98 @@ if (!sessionId) {
 const showModal = (text) => {
     document.getElementById('modal-text').innerText = text;
     document.getElementById('modal').classList.remove('hidden');
+};
+
+// Helper to add the default welcome message
+const addWelcomeMessage = () => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'flex items-start';
+    wrapper.innerHTML = `
+        <div class="bg-white p-3 rounded-2xl shadow-sm max-w-[80%]">
+            <p class="text-gray-800 text-sm">Hello! How can I help you plan your next trip today?</p>
+        </div>`;
+    chatMessages.appendChild(wrapper);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+};
+
+// Restart conversation: clear messages and reset session id
+const restartConversation = () => {
+    chatMessages.innerHTML = '';
+    sessionId = 'user_' + Math.random().toString(36).substring(2, 15);
+    localStorage.setItem('tapasSessionId', sessionId);
+    addWelcomeMessage();
+    userPromptInput.value = '';
+};
+
+// Download chat as PDF via print
+const downloadChatPdf = async () => {
+    try {
+        if (!window.html2pdf) throw new Error('html2pdf not available');
+
+        // Build printable content
+        const wrapper = document.createElement('div');
+        wrapper.className = 'print-transcript-wrapper';
+        wrapper.style.background = '#ffffff';
+        wrapper.style.padding = '24pt';
+        wrapper.style.maxWidth = '800px';
+        wrapper.style.margin = '0 auto';
+        wrapper.innerHTML = `
+          <style>
+            .pt-header{display:flex;align-items:center;gap:12pt;margin-bottom:12pt}
+            .pt-title{font-size:16pt;font-weight:700;color:#111827;margin:0}
+            .pt-meta{font-size:9pt;color:#6b7280;margin:2pt 0 0}
+            .pt-logo{height:36pt;width:auto}
+            .pt-bubble{margin:10pt 0;padding:10pt 12pt;border-radius:12pt;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+            .pt-bot{background:#ffffff;border:1px solid #e5e7eb}
+            .pt-user{background:#3b82f6;color:#ffffff}
+            .pt-bubble img{max-width:100%;border-radius:8pt}
+          </style>
+          <div class="pt-header">
+            <img class="pt-logo" src="https://cdn.builder.io/api/v1/image/assets%2F82c0001c5b3640cb80e6ddfae3607779%2Fc6120727ebef4118a2235d13cbf9dfcb?format=webp&width=400" crossorigin="anonymous"/>
+            <div>
+              <h1 class="pt-title">AI⚡Hutech – Chat Transcript</h1>
+              <p class="pt-meta">Generated on ${new Date().toLocaleString()}</p>
+            </div>
+          </div>`;
+
+        const content = document.createElement('div');
+        content.className = 'pt-content';
+
+        // Clone messages into styled bubbles
+        Array.from(chatMessages.children).forEach((row) => {
+            const bubble = row.querySelector('div');
+            if (!bubble) return;
+            const isUser = row.classList.contains('justify-end');
+            const clone = bubble.cloneNode(true);
+            // Unhide overflowing content and ensure images are CORS-enabled
+            clone.style.overflow = 'visible';
+            clone.querySelectorAll('*').forEach(el => { el.style.overflow = 'visible'; });
+            clone.querySelectorAll('img').forEach(img => { img.setAttribute('crossorigin','anonymous'); img.style.maxWidth = '100%'; });
+
+            const wrap = document.createElement('div');
+            wrap.className = `pt-bubble ${isUser ? 'pt-user' : 'pt-bot'}`;
+            wrap.appendChild(clone);
+            content.appendChild(wrap);
+        });
+
+        wrapper.appendChild(content);
+        document.body.appendChild(wrapper);
+
+        const opt = {
+            margin: [20, 15, 20, 15],
+            filename: 'chat-transcript.pdf',
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+            jsPDF: { unit: 'pt', format: 'a4', orientation: 'portrait' },
+            pagebreak: { mode: ['css', 'legacy'] }
+        };
+
+        await html2pdf().from(wrapper).set(opt).save();
+        document.body.removeChild(wrapper);
+    } catch (e) {
+        console.error('PDF generation failed', e);
+        alert('Unable to generate PDF automatically in this browser.');
+    }
 };
 
 // Function to convert markdown-like text to HTML
@@ -99,6 +195,36 @@ const processMessage = (jsonResponse) => {
 };
 
 // Event listener for the chat form submission
+// Close overflow menu helper
+const closeOverflow = () => {
+    if (overflowMenu) overflowMenu.classList.add('hidden');
+    if (overflowButton) overflowButton.setAttribute('aria-expanded', 'false');
+};
+
+// Overflow button toggle
+if (overflowButton && overflowMenu) {
+    overflowButton.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isHidden = overflowMenu.classList.contains('hidden');
+        if (isHidden) {
+            overflowMenu.classList.remove('hidden');
+            overflowButton.setAttribute('aria-expanded', 'true');
+        } else {
+            closeOverflow();
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!overflowMenu.contains(e.target) && e.target !== overflowButton) {
+            closeOverflow();
+        }
+    });
+}
+
+// Hook actions
+if (restartBtn) restartBtn.addEventListener('click', () => { closeOverflow(); restartConversation(); });
+if (downloadPdfBtn) downloadPdfBtn.addEventListener('click', () => { closeOverflow(); downloadChatPdf(); });
+
 chatForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const userPrompt = userPromptInput.value.trim();
