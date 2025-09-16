@@ -50,6 +50,8 @@ main {
   border: none;
   box-shadow: none;
   border-radius: 0;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 /* Centered title inside chat header without extra space */
@@ -83,10 +85,12 @@ main {
   transform: translateX(-100%);
   width: 0;
   max-width: 0;
-  margin-right: 0;
+  margin: 0;
   padding: 0;
   overflow: hidden;
   flex: 0 0 0;
+  position: absolute;
+  left: -9999px;
 }
 
 /* Generic style for all carousel cards */
